@@ -16,39 +16,86 @@
                     <div class="relative">
                         <label class="block text-sm font-medium text-gray-700 mb-2">Nom du produit<span
                                 class="text-red-500"> *</span></label>
+
+                        <!-- Read-only in edit mode -->
                         <input type="text" v-model="searchKeyWord" v-if="isEdit"
                             class="w-full bg-gray-200 px-3 py-2 border border-gray-300 !rounded-button focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm"
                             readonly>
-                        <input type="text" v-model="searchKeyWord" @input="handleSearch" @focus="showList = true" v-else
-                            @blur="showList = false"
-                            class="w-full px-3 py-2 border border-gray-300 !rounded-button focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm"
-                            placeholder="Ex: Paracétamol 500mg">
+
+                        <!-- Clickable trigger in add mode -->
+                        <div v-else class="relative">
+                            <div @click="openArticlePicker"
+                                class="w-full px-3 py-2 border border-gray-300 !rounded-button cursor-pointer flex items-center justify-between text-sm"
+                                :class="form.field_article ? 'bg-white text-gray-900' : 'bg-white text-gray-400'">
+                                <span>{{ searchKeyWord || 'Sélectionner un article...' }}</span>
+                                <i class="ri-search-line text-gray-400"></i>
+                            </div>
+                        </div>
 
                         <input type="text" v-model="form.field_article" hidden>
-                        <p v-if="errors.field_article" class="text-red-500 text-xs">Le nom du produit est requis</p>
+                        <p v-if="errors.field_article" class="text-red-500 text-xs mt-1">Le nom du produit est requis</p>
+                    </div>
+                </div>
 
-                        <div v-if="showList" @mousedown.prevent
-                            class="max-h-48 overflow-y-auto border border-gray-300 !rounded-button bg-white absolute right-0 left-0 z-50">
+                <!-- Article picker panel -->
+                <div v-if="showList && !isEdit" @mousedown.prevent
+                    class="border border-gray-300 rounded-lg bg-white shadow-lg z-50">
 
-                            <!-- Loader -->
-                            <div v-if="loading" class="flex flex-col items-center justify-center py-6">
-                                <div
-                                    class="w-8 h-8 border-4 border-gray-300 border-t-blue-600 rounded-full animate-spin">
+                    <!-- Search bar inside panel -->
+                    <div class="p-2 border-b border-gray-100 flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <i class="ri-search-line absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input
+                                ref="filterInput"
+                                type="text"
+                                v-model="filterKeyword"
+                                @input="handleFilter"
+                                class="w-full pl-7 pr-3 py-1.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                placeholder="Filtrer les articles...">
+                        </div>
+                        <button @click="showList = false" class="text-gray-400 hover:text-gray-600 p-1">
+                            <i class="ri-close-line text-base"></i>
+                        </button>
+                    </div>
+
+                    <!-- List -->
+                    <div class="max-h-52 overflow-y-auto">
+                        <div v-if="loading" class="flex flex-col items-center justify-center py-6">
+                            <div class="w-7 h-7 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin"></div>
+                            <p class="text-center text-xs text-gray-500 mt-2">Chargement...</p>
+                        </div>
+                        <div v-else-if="articleStore.articles.rows.length" class="divide-y divide-gray-100">
+                            <div v-for="article in articleStore.articles.rows" :key="article.nid"
+                                class="flex items-center px-3 py-2 hover:bg-blue-50 cursor-pointer transition-colors"
+                                @click="selectArticle(article)">
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-gray-900 truncate">{{ article.title }}</p>
                                 </div>
-                                <p class="text-center text-xs text-gray-600 mt-2">Chargement...</p>
+                                <i class="ri-arrow-right-s-line text-gray-400 flex-shrink-0"></i>
                             </div>
-                            <div v-else-if="articleStore.articles.rows.length" class="divide-y divide-gray-100">
-                                <div v-for="article in articleStore.articles.rows" :key="article.nid"
-                                    :class="[
-                                        'flex items-center space-x-3 px-3 py-2 hover:bg-gray-50 cursor-pointer customer-item border-t-0']" @click="selectArticle(article)">
-                                    <div class="flex-1">
-                                        <p class="text-sm font-medium text-gray-900">{{ article.title }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div v-else>
-                                <h3 class="text-center text-gray-400 py-2">Aucun article trouvé avec ce mot-clé</h3>
-                            </div>
+                        </div>
+                        <div v-else class="py-6 text-center">
+                            <i class="ri-file-search-line text-2xl text-gray-300"></i>
+                            <p class="text-sm text-gray-400 mt-1">Aucun article trouvé</p>
+                        </div>
+                    </div>
+
+                    <!-- Pagination footer -->
+                    <div class="flex items-center justify-between px-3 py-2 border-t border-gray-100 bg-gray-50 rounded-b-lg">
+                        <span class="text-xs text-gray-500">
+                            {{ paginationLabel }}
+                        </span>
+                        <div class="flex gap-1">
+                            <button @click="prevPage"
+                                :disabled="currentPage === 0"
+                                class="px-2 py-1 text-xs rounded border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-colors">
+                                <i class="ri-arrow-left-s-line"></i>
+                            </button>
+                            <button @click="nextPage"
+                                :disabled="!hasNextPage"
+                                class="px-2 py-1 text-xs rounded border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-colors">
+                                <i class="ri-arrow-right-s-line"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -57,14 +104,18 @@
                         class="grid grid-cols-1 md:grid-cols-2 gap-6 p-3 bg-blue-50 rounded-lg border border-blue-200 mb-2">
                         <div>
                             <p class="text-xs font-medium text-blue-900">Type pack: <span
-                                    class="text-xs text-blue-600">{{ selectedArticle.field_type_pack ?
-                                        selectedArticle.field_type_pack.title : "Non renseigner" }}</span>
+                                    class="text-xs text-blue-600">{{ selectedArticle.field_type_pack?.title || "Non renseigné" }}</span>
                             </p>
                         </div>
-                        <div>
+                        <div class="flex items-center justify-between">
                             <p class="text-xs font-medium text-blue-900">Quantité par pack: <span
                                     class="text-xs text-blue-600">{{ selectedArticle.field_nombre_par_unite }}</span>
                             </p>
+                            <button type="button" @click="openEditArticle"
+                                class="inline-flex items-center gap-1 text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors whitespace-nowrap">
+                                <i class="ri-edit-line"></i>
+                                Modifier article
+                            </button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-2">
@@ -159,304 +210,276 @@
             </form>
         </div>
     </div>
+
+    <!-- Edit Article overlay -->
+    <Teleport to="body">
+        <div v-if="showEditArticle"
+            class="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] px-4"
+            @click.self="showEditArticle = false">
+            <SaveArticle
+                :article="selectedArticle"
+                :categories="[]"
+                @closeArticleModal="showEditArticle = false"
+                @articleSaved="onArticleSaved" />
+        </div>
+    </Teleport>
 </template>
 
 <script>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useArticleStore, useStockStore } from '../../stores/index.js';
 import PageLoader from '../PageLoader.vue';
+import SaveArticle from './SaveArticle.vue';
 import { toast } from 'vue-sonner';
 import { debounce } from 'lodash';
 
+const PAGE_SIZE = 10;
+
 export default {
     name: "SaveStock",
-    components: {
-        PageLoader
-    },
+    components: { PageLoader, SaveArticle },
     props: {
-        suppliers: {
-            type: Array,
-            required: true
-        },
-        stock: {
-            type: Object,
-            required: false
-        },
+        suppliers: { type: Array, required: true },
+        stock:     { type: Object, required: false },
     },
     emits: ['addStocks', 'close', 'updateStock'],
     setup(props, { emit }) {
-        const stockStore = useStockStore();
+        const stockStore   = useStockStore();
         const articleStore = useArticleStore();
-        const loader = ref(false)
-        const loading = ref(false)
-        const showList = ref(false);
+        const loader       = ref(false);
+        const loading      = ref(false);
+        const showList     = ref(false);
         const selectedArticle = ref(null);
-        const searchKeyWord = ref('');
-        const form = reactive({
-            entity_type: "node",
-            bundle: "stock",
-            title: "stock-" + Date.now(),
-            field_article: "",
-            field_fournisseur: "",
-            field_peremption: 1,
-            status: 1,
-            field_prix_d_achat: "",
-            field_prix_unitaire: "",
-            field_quantite: 0,
-            field_quantite_unitaire: 0,
-            field_date: "",
-        })
+        const searchKeyWord   = ref('');
+        const filterKeyword   = ref('');
+        const filterInput     = ref(null);
+        const currentPage     = ref(0);
+        const showEditArticle = ref(false);
 
-        const isEdit = computed(() => {
-            return props.stock && props.stock.nid;
+        const form = reactive({
+            entity_type:           'node',
+            bundle:                'stock',
+            title:                 'stock-' + Date.now(),
+            field_article:         '',
+            field_fournisseur:     '',
+            field_peremption:      1,
+            status:                1,
+            field_prix_d_achat:    '',
+            field_prix_unitaire:   '',
+            field_quantite:        0,
+            field_quantite_unitaire: 0,
+            field_date:            '',
         });
 
-        // field_image: ""
+        const isEdit = computed(() => props.stock && props.stock.nid);
 
-        // ---- OBJET DES ERREURS ----
         const errors = reactive({
-            field_prix_unitaire: false,
-            field_peremption: false,
-            field_prix_d_achat: false,
-            field_quantite: false,
-            field_article: false,
+            field_prix_unitaire:     false,
+            field_peremption:        false,
+            field_prix_d_achat:      false,
+            field_quantite:          false,
+            field_article:           false,
             field_quantite_unitaire: false,
         });
 
+        // ── Pagination helpers ────────────────────────────────────────────────
+        const total      = computed(() => articleStore.articles.total || 0);
+        const hasNextPage = computed(() => (currentPage.value + 1) * PAGE_SIZE < total.value);
 
-        // ---- VALIDATION ----
+        const paginationLabel = computed(() => {
+            if (!total.value) return 'Aucun résultat';
+            const from = currentPage.value * PAGE_SIZE + 1;
+            const to   = Math.min((currentPage.value + 1) * PAGE_SIZE, total.value);
+            return `${from}–${to} sur ${total.value}`;
+        });
+
+        // ── Query options ─────────────────────────────────────────────────────
+        const queryOptionsArticle = ref({
+            fields: ['nid', 'title', 'field_type_pack', 'field_nombre_par_unite', 'field_quantite_stock'],
+            sort:   { val: 'title', op: 'asc' },
+            filters: { status: { val: 1, op: '=' } },
+            pager:  0,
+            offset: PAGE_SIZE,
+        });
+
+        const fetchArticles = async () => {
+            loading.value = true;
+            try {
+                queryOptionsArticle.value.pager = currentPage.value;
+                await articleStore.fetchArticles(queryOptionsArticle.value, false);
+            } catch (e) {
+                console.error('Erreur chargement articles', e);
+            } finally {
+                loading.value = false;
+            }
+        };
+
+        // ── Article picker open ───────────────────────────────────────────────
+        const openArticlePicker = async () => {
+            currentPage.value  = 0;
+            filterKeyword.value = '';
+            delete queryOptionsArticle.value.filters.title;
+            showList.value = true;
+            await fetchArticles();
+            await nextTick();
+            filterInput.value?.focus();
+        };
+
+        // ── Filter (debounced) ────────────────────────────────────────────────
+        const debouncedFilter = debounce(async () => {
+            currentPage.value = 0;
+            if (filterKeyword.value) {
+                queryOptionsArticle.value.filters.title = { val: filterKeyword.value, op: 'CONTAINS' };
+            } else {
+                delete queryOptionsArticle.value.filters.title;
+            }
+            await fetchArticles();
+        }, 400);
+
+        const handleFilter = () => debouncedFilter();
+
+        // ── Pagination ────────────────────────────────────────────────────────
+        const prevPage = async () => {
+            if (currentPage.value > 0) {
+                currentPage.value--;
+                await fetchArticles();
+            }
+        };
+
+        const nextPage = async () => {
+            if (hasNextPage.value) {
+                currentPage.value++;
+                await fetchArticles();
+            }
+        };
+
+        // ── Selection ─────────────────────────────────────────────────────────
+        const selectArticle = (article) => {
+            if (article) {
+                form.field_article    = article.nid;
+                selectedArticle.value = article;
+                searchKeyWord.value   = article.title;
+            } else {
+                form.field_article    = '';
+                selectedArticle.value = null;
+                searchKeyWord.value   = '';
+            }
+            showList.value = false;
+        };
+
+        // ── Validation ────────────────────────────────────────────────────────
         const validateForm = () => {
             let isValid = true;
-
-            // Reset erreurs
-            errors.field_prix_unitaire = false;
-            errors.field_peremption = false;
-            errors.field_prix_d_achat = false;
-            errors.field_quantite = false;
+            errors.field_prix_unitaire     = false;
+            errors.field_peremption        = false;
+            errors.field_prix_d_achat      = false;
+            errors.field_quantite          = false;
             errors.field_quantite_unitaire = false;
-            errors.field_article = false;
+            errors.field_article           = false;
 
-            // Nom requis
-            if (
-                !form.field_article ||
-                Number(form.field_article) <= 0
-            ) {
-                errors.field_article = true;
-                isValid = false;
+            if (!form.field_article || Number(form.field_article) <= 0) {
+                errors.field_article = true; isValid = false;
             }
-
-            // Prix > 0
-            if (
-                !form.field_prix_unitaire ||
-                Number(form.field_prix_unitaire) <= 0
-            ) {
-                errors.field_prix_unitaire = true;
-                isValid = false;
+            if (!form.field_prix_unitaire || Number(form.field_prix_unitaire) <= 0) {
+                errors.field_prix_unitaire = true; isValid = false;
             }
-
-            // Prix > 0
-            if (
-                !form.field_prix_d_achat ||
-                Number(form.field_prix_d_achat) <= 0
-            ) {
-                errors.field_prix_d_achat = true;
-                isValid = false;
+            if (!form.field_prix_d_achat || Number(form.field_prix_d_achat) <= 0) {
+                errors.field_prix_d_achat = true; isValid = false;
             }
-
-            // Quantité > 0
-            if (
-                !form.field_quantite ||
-                Number(form.field_quantite) <= 0
-            ) {
-                errors.field_quantite = true;
-                isValid = false;
+            if (!form.field_quantite || Number(form.field_quantite) <= 0) {
+                errors.field_quantite = true; isValid = false;
             }
-
-            /*if (
-                !form.field_quantite_unitaire ||
-                Number(form.field_quantite_unitaire) <= 0
-            ) {
-                errors.field_quantite_unitaire = true;
-                isValid = false;
-            }*/
-
             return isValid;
         };
 
+        // ── Save ──────────────────────────────────────────────────────────────
         const handleSaveArticle = async () => {
-            if (!validateForm()) {
-                return;
-            }
+            if (!validateForm()) return;
             try {
-                // Clone du form
                 const payload = { ...form };
-                if (form.field_fournisseur == "") {
-                    delete payload.field_fournisseur;
-                }
-
+                if (!form.field_fournisseur) delete payload.field_fournisseur;
                 if (isEdit.value) {
-                    // MODE EDIT
-                    payload.nid = props.stock.nid;
+                    payload.nid   = props.stock.nid;
                     payload.title = props.stock.title;
                 } else {
-                    // MODE ADD
-                    delete payload.nid; // sécurité
+                    delete payload.nid;
                 }
-
-                loader.value = true
-                await stockStore.createStock(payload)
-                if (stockStore.error) {
-                    toast.error("Une erreur est survenue lors de l'enregistrement.")
-                    return
-                }
-
-                if (isEdit.value) {
-                    emit('updateStock');
-                    toast.success("Modification réussie");
-                } else {
-                    // MODE ADD
-                    toast.success("Stock enregistré avec succès");
-                    emit('addStocks');
-                }
-
+                loader.value = true;
+                await stockStore.createStock(payload);
+                if (stockStore.error) { toast.error("Erreur lors de l'enregistrement."); return; }
+                toast.success(isEdit.value ? 'Modification réussie' : 'Stock enregistré avec succès');
+                emit(isEdit.value ? 'updateStock' : 'addStocks');
                 emit('close');
                 resetForm();
-            } catch (error) {
-                console.error("Une erreur est survenue lors de l'enregstrement")
+            } catch (e) {
+                console.error(e);
             } finally {
-                loader.value = false
+                loader.value = false;
             }
-        }
+        };
 
-        function resetForm() {
-            form.field_article = "";
-            form.field_quantite = 1;
-            form.field_fournisseur = "";
-            form.field_prix_d_achat = "";
-            form.field_prix_unitaire = "";
-            form.field_date = "";
-            form.field_peremption = "";
-        }
+        const resetForm = () => {
+            form.field_article       = '';
+            form.field_quantite      = 1;
+            form.field_fournisseur   = '';
+            form.field_prix_d_achat  = '';
+            form.field_prix_unitaire = '';
+            form.field_date          = '';
+            form.field_peremption    = '';
+            searchKeyWord.value      = '';
+            selectedArticle.value    = null;
+        };
 
-        const cancelAdd = () => {
-            emit('close');
-            resetForm()
-        }
+        const cancelAdd = () => { emit('close'); resetForm(); };
 
-        // article search
+        // ── Edit article overlay ───────────────────────────────────────────────
+        const openEditArticle = () => {
+            showEditArticle.value = true;
+        };
 
-        const queryOptionsArticle = ref({
-            fields: [
-                'nid',
-                'title',
-                'field_type_pack',
-                'field_nombre_par_unite',
-                'field_quantite_stock',
-            ],
-            sort: { val: 'nid', op: 'desc' },
-            filters: {
-                status: {
-                    val: 1,
-                    op: "="
-                }
-            },
-            pager: 0,
-            offset: 10
-        })
-
-        const fetchArticles = async (append = false) => {
-            try {
-                await articleStore.fetchArticles(queryOptionsArticle.value, append)
-            } catch (error) {
-                console.error("une erreur c'est produit lors de la chargment des données")
-            } finally {
-                loading.value = false
+        const onArticleSaved = async (savedData) => {
+            // Refresh article data shown in the info box after edit
+            showEditArticle.value = false;
+            if (selectedArticle.value) {
+                // Optimistically update local display values
+                selectedArticle.value = {
+                    ...selectedArticle.value,
+                    title:                savedData.title ?? selectedArticle.value.title,
+                    field_nombre_par_unite: savedData.field_nombre_par_unite ?? selectedArticle.value.field_nombre_par_unite,
+                    field_prix_unitaire:   savedData.field_prix_unitaire ?? selectedArticle.value.field_prix_unitaire,
+                };
+                searchKeyWord.value = selectedArticle.value.title;
             }
-        }
+        };
 
-        const handleSearch = () => {
-            showList.value = true;
-            loading.value = true;
-            debouncedFetch();
-        }
+        // ── Watchers ──────────────────────────────────────────────────────────
+        watch(() => props.stock, (stock) => {
+            if (!stock) return;
+            form.title                = stock.title;
+            searchKeyWord.value       = stock.field_article?.title || '';
+            form.field_article        = stock.field_article?.nid;
+            form.field_quantite       = stock.field_quantite;
+            form.field_fournisseur    = stock.field_fournisseur?.nid || '';
+            form.field_prix_d_achat   = stock.field_prix_d_achat;
+            form.field_prix_unitaire  = stock.field_prix_unitaire;
+            form.field_date           = stock.field_date;
+            form.field_peremption     = stock.field_peremption;
+        }, { immediate: true });
 
-        const debouncedFetch = debounce(async () => {
-            if (searchKeyWord.value == "") {
-                showList.value = false;
-                selectArticle(null);
-                return;
-            }
-            updateFilter(queryOptionsArticle.value, 'title', searchKeyWord.value, 'CONTAINS')
-            await fetchArticles(false);
-            loading.value = false;
-        }, 600);
-
-        const selectArticle = async (article) => {
-            if (article) {
-                form.field_article = article.nid;
-                selectedArticle.value = article;
-                searchKeyWord.value = article.title;
-            } else {
-                form.field_article = '';
-                selectedArticle.value = null;
-                searchKeyWord.value = '';
-            }
-            showList.value = false;
-        }
-
-        const updateFilter = (queryOptionsRef, key, value, op = '=') => {
-            if (!value) delete queryOptionsRef.filters[key]
-            else queryOptionsRef.filters[key] = { val: value, op }
-        }
-
-        watch(
-            () => props.stock,
-            (stock) => {
-                if (!stock) return;
-
-                // Pré-remplissage
-                form.title = stock.title;
-                searchKeyWord.value = stock.field_article?.title || "";
-                form.field_article = stock.field_article.nid;
-                form.field_quantite = stock.field_quantite;
-                form.field_fournisseur = stock.field_fournisseur?.nid || "";
-                form.field_prix_d_achat = stock.field_prix_d_achat;
-                form.field_prix_unitaire = stock.field_prix_unitaire;
-                form.field_date = stock.field_date;
-                form.field_peremption = stock.field_peremption;
-            },
+        watch([() => form.field_quantite, () => selectedArticle.value?.field_nombre_par_unite],
+            ([q, n]) => { form.field_quantite_unitaire = (q > 0 && n > 0) ? q * n : 0; },
             { immediate: true }
         );
-
-        watch(
-            [
-                () => form.field_quantite,
-                () => selectedArticle.value?.field_nombre_par_unite
-            ],
-            ([quantite, nombreParUnite]) => {
-                if (quantite > 0 && nombreParUnite > 0) {
-                    form.field_quantite_unitaire = quantite * nombreParUnite;
-                } else {
-                    form.field_quantite_unitaire = 0;
-                }
-            },
-            { immediate: true }
-        );
-
 
         return {
-            form,
-            handleSaveArticle,
-            errors,
-            loader,
-            cancelAdd,
-            handleSearch,
-            showList,
-            articleStore,
-            searchKeyWord,
-            selectArticle,
-            isEdit,
-            selectedArticle,
+            form, errors, loader, loading,
+            showList, searchKeyWord, filterKeyword, filterInput,
+            articleStore, selectedArticle, isEdit,
+            currentPage, hasNextPage, paginationLabel,
+            openArticlePicker, handleFilter, selectArticle,
+            prevPage, nextPage,
+            handleSaveArticle, cancelAdd,
+            showEditArticle, openEditArticle, onArticleSaved,
         };
     }
 }

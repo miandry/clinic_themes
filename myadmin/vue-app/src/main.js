@@ -25,6 +25,7 @@ import AllAppointment from "./pages/AllAppointment.vue";
 import FactureList from "./pages/FactureList.vue";
 import FactureDetails from "./pages/FactureDetails.vue";
 import ConsultationList from "./pages/ConsultationList.vue";
+import ArticleList from "./pages/ArticleList.vue";
 
 blockZoom();
 
@@ -153,6 +154,12 @@ const routes = [
     path: "/stocks",
     name: "stocks",
     component: Stocks,
+    meta: { roles: ["gerant", "webmaster", "administrator"] },
+  },
+  {
+    path: "/articles",
+    name: "articles",
+    component: ArticleList,
     meta: { roles: ["gerant", "webmaster", "administrator"] },
   },
   {

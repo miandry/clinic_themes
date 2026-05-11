@@ -35,6 +35,13 @@
                     </div>
                     <span>Ajouter Article</span>
                 </button>
+                <router-link to="/articles"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg flex items-center space-x-2 transition-colors !rounded-button font-medium text-sm whitespace-nowrap">
+                    <div class="w-5 h-5 flex items-center justify-center">
+                        <i class="ri-list-check"></i>
+                    </div>
+                    <span>Catalogue</span>
+                </router-link>
             </div>
         </div>
         <!-- Alertes de Stock -->

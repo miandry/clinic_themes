@@ -4,7 +4,7 @@
         <PageLoader v-if="loader" />
         <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
             <div class="px-6 py-2 border-b border-gray-200 flex items-center justify-between">
-                <h3 class="text-lg font-bold text-gray-900">Ajouter un Produit</h3>
+                <h3 class="text-lg font-bold text-gray-900">{{ isEdit ? 'Modifier l\'article' : 'Ajouter un Produit' }}</h3>
                 <button class="p-2 text-gray-400 hover:text-gray-600 transition-colors"
                     @click="$emit('closeArticleModal')">
                     <div class="w-6 h-6 flex items-center justify-center">
@@ -144,7 +144,7 @@
 </template>
 
 <script>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useArticleStore } from '../../stores/index.js';
 import PageLoader from '../PageLoader.vue';
 import { toast } from 'vue-sonner';
@@ -158,20 +158,26 @@ export default {
         categories: {
             type: Array,
             required: true
+        },
+        article: {
+            type: Object,
+            default: null
         }
     },
-    emits: ['closeArticleModal'],
+    emits: ['closeArticleModal', 'articleSaved'],
     setup(props, { emit }) {
         const articleStore = useArticleStore();
         const loader = ref(false)
         const fileInput = ref(null)
+
+        const isEdit = computed(() => !!(props.article && props.article.nid));
 
         // Variables pour l'image
         const imagePreview = ref(null)
         const imageName = ref('')
         const imageSize = ref(0)
         const imageError = ref('')
-        const base64Image = ref(null) // null au lieu de string vide
+        const base64Image = ref(null)
 
         const form = reactive({
             entity_type: "node",
@@ -184,7 +190,6 @@ export default {
             field_type_pack: "",
             status: 1,
             field_nombre_par_unite: 1,
-            // field_image sera ajouté dynamiquement seulement si une image existe
         })
 
         // ---- OBJET DES ERREURS ----
@@ -329,7 +334,6 @@ export default {
             try {
                 loader.value = true
 
-                // Préparer les données à envoyer, similaire à votre exemple
                 const newArticle = {
                     entity_type: "node",
                     bundle: "article",
@@ -341,11 +345,15 @@ export default {
                     field_type_pack: form.field_type_pack,
                     status: 1,
                     field_nombre_par_unite: form.field_nombre_par_unite || 1,
-                    // Ajouter l'image en base64 seulement si elle existe
                     ...(base64Image.value && { field_image: base64Image.value })
                 }
 
-                // Nettoyer les valeurs vides
+                // In edit mode, attach nid so the backend updates instead of creating
+                if (isEdit.value) {
+                    newArticle.nid = props.article.nid;
+                }
+
+                // Remove empty values
                 Object.keys(newArticle).forEach(key => {
                     if (newArticle[key] === "" || newArticle[key] === null || newArticle[key] === undefined) {
                         delete newArticle[key]
@@ -359,7 +367,8 @@ export default {
                     return
                 }
 
-                toast.success("Article enregistré avec succès")
+                toast.success(isEdit.value ? "Article modifié avec succès" : "Article enregistré avec succès")
+                emit('articleSaved', newArticle);
                 cancelAdd();
             } catch (error) {
                 toast.error("Une erreur est survenue lors de l'enregistrement.")
@@ -372,16 +381,31 @@ export default {
             form.title = "";
             form.field_categorie = "";
             form.field_prix_unitaire = "";
-            form.field_quantite_stock = 1;
+            form.field_quantite_stock = 0;
             form.field_posologie = "";
             form.field_nombre_par_unite = 1;
-            removeImage() // Réinitialiser aussi l'image
+            form.field_type_pack = "";
+            removeImage()
         }
 
         const cancelAdd = () => {
             emit('closeArticleModal');
             resetForm()
         }
+
+        // Pre-fill form when editing an existing article
+        watch(() => props.article, (article) => {
+            if (!article) { resetForm(); return; }
+            form.title                 = article.title || "";
+            form.field_prix_unitaire   = article.field_prix_unitaire || "";
+            form.field_quantite_stock  = article.field_quantite_stock || 0;
+            form.field_posologie       = article.field_posologie || "";
+            form.field_nombre_par_unite = article.field_nombre_par_unite || 1;
+            // field_type_pack is returned as {tid, title} object — extract tid for the select
+            form.field_type_pack       = article.field_type_pack?.tid || article.field_type_pack || "";
+            // field_categorie similarly
+            form.field_categorie       = article.field_categorie?.tid || article.field_categorie || "";
+        }, { immediate: true });
 
         const categoryQueryOptions = ref({
             fields: [
@@ -433,12 +457,12 @@ export default {
 
         return {
             form,
+            isEdit,
             handleSaveArticle,
             errors,
             loader,
             cancelAdd,
             articleStore,
-            // Image upload
             fileInput,
             imagePreview,
             imageName,

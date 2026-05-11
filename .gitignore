@@ -1,0 +1,32 @@
+# Dependencies
+myadmin/vue-app/node_modules/
+
+# Build output
+myadmin/dist/
+
+# Environment variables
+myadmin/vue-app/.env
+myadmin/vue-app/.env.local
+myadmin/vue-app/.env.*.local
+
+# Vite cache
+myadmin/vue-app/.vite/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db

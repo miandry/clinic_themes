@@ -1,0 +1,218 @@
+{#
+/**
+ * @file
+ * Theme override for the basic structure of a single Drupal page.
+ *
+ * Variables:
+ * - logged_in: A flag indicating if user is logged in.
+ * - root_path: The root path of the current page (e.g., node, admin, user).
+ * - node_type: The content type for the current node, if the page is a node.
+ * - head_title: List of text elements that make up the head_title variable.
+ *   May contain one or more of the following:
+ *   - title: The title of the page.
+ *   - name: The name of the site.
+ *   - slogan: The slogan of the site.
+ * - page_top: Initial rendered markup. This should be printed before 'page'.
+ * - page: The rendered page markup.
+ * - page_bottom: Closing rendered markup. This variable should be printed after
+ *   'page'.
+ * - db_offline: A flag indicating if the database is offline.
+ * - placeholder_token: The token for generating head, css, js and js-bottom
+ *   placeholders.
+ *
+ * @see template_preprocess_html()
+ */
+#}
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <head-placeholder token="{{ placeholder_token }}">
+    <title>{{ head_title|safe_join(' | ') }}</title>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <css-placeholder token="{{ placeholder_token }}">
+    <js-placeholder token="{{ placeholder_token }}">
+        <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+    <link
+      href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.6.0/remixicon.min.css"
+    />
+    <style>
+      :where([class^="ri-"])::before { content: "\f3c2"; }
+      .page-wrapper :focus, .ui-dialog :focus {
+        outline: 2px dotted transparent;
+        box-shadow: none;
+      }
+      html, body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+* {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+    </style>
+    <script>
+// Prevent pinch zoom
+document.addEventListener('gesturestart', function (e) {
+  e.preventDefault();
+});
+
+// Prevent Ctrl + Scroll zoom
+document.addEventListener('wheel', function (e) {
+  if (e.ctrlKey) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
+// Prevent double tap zoom (iOS)
+let lastTouchEnd = 0;
+document.addEventListener('touchend', function (event) {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 300) {
+    event.preventDefault();
+  }
+  lastTouchEnd = now;
+}, false);
+
+
+
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: "#3b82f6",
+              secondary: "#10b981",
+            },
+            borderRadius: {
+              none: "0px",
+              sm: "4px",
+              DEFAULT: "8px",
+              md: "12px",
+              lg: "16px",
+              xl: "20px",
+              "2xl": "24px",
+              "3xl": "32px",
+              full: "9999px",
+              button: "8px",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="bg-gray-50 min-h-screen">
+    <script>
+    window.APP_DATA = {}; // static var
+    window.APP_DATA.menu = [
+      { 
+        id: 2,
+        name: "Acceuil",
+        path: "/assist/dashboard",
+        icon: "fas fa-home",
+        paths: ["/assist/dashboard", "/fr/assist/dashboard"],
+        roles: ["assistant", "gerant", "webmaster", "administrator"]
+      },
+      { 
+        id: 2,
+        name: "Caisses",
+        path: "/",
+        icon: "fas fa-shopping-cart",
+        paths: ["/", "/caisse", "/fr", "/fr/frontdesk"],
+        roles: ["caissier", "gerant", "webmaster", "administrator"]
+      },
+      // Transformation de Ventes en dropdown
+      { 
+        id: 5,
+        name: "Ventes",
+        path: "#",
+        icon: "fas fa-chart-line",
+        isDropdown: true,
+        dropdownItems: [
+          {
+            name: "Ventes",
+            path: "/commandes",
+            icon: "fas fa-list",
+            roles: ["caissier", "gerant", "webmaster", "administrator"]
+          },
+          {
+            name: "Factures",
+            path: "/factures",
+            icon: "fas fa-file-invoice",
+            roles: ["caissier", "gerant", "webmaster", "administrator"]
+          }
+        ],
+        roles: ["caissier", "gerant", "webmaster", "administrator"]
+      },
+      // Ajout du dropdown pour les médecins
+      { 
+        id: 8,
+        name: "Médecine",
+        path: "#",
+        icon: "fas fa-stethoscope",
+        isDropdown: true,
+        dropdownItems: [
+          {
+            name: "Rendez-vous",
+            path: "/rendez-vous",
+            icon: "fas fa-calendar-alt",
+            roles: ["docteur", "webmaster", "administrator"]
+          },
+          // {
+          //   name: "Consulter",
+          //   path: "/consultations",
+          //   icon: "fas fa-stethoscope",
+          //   roles: ["docteur", "webmaster", "administrator"]
+          // },
+          {
+            name: "Consultations",
+            path: "/mes-consultations",
+            icon: "fas fa-list",
+            roles: ["docteur", "webmaster", "administrator"]
+          }
+        ],
+        roles: ["docteur", "webmaster", "administrator"]
+      },
+      { 
+        id: 3,
+        name: "Patients",
+        path: "/patients",
+        icon: "fas fa-users",
+        roles: ["docteur", "gerant", "webmaster", "administrator"]
+      },
+      { 
+        id: 6,
+        name: "Stocks",
+        path: "/stocks",
+        icon: "fas fa-boxes",
+        roles: ["gerant", "webmaster", "administrator"]
+      },
+      // { 
+      //   id: 7,
+      //   name: "Assistant IA",
+      //   path: "/assist",
+      //   icon: "ri-robot-2-line",
+      //   roles: ["docteur", "gerant", "webmaster", "administrator"]
+      // }
+    ];
+    window.APP_DATA.baseUrl = "/";
+    </script>
+    {{ page_top }}
+    {{ page }}
+    {{ page_bottom }}
+    <js-bottom-placeholder token="{{ placeholder_token }}">
+  </body>
+</html>

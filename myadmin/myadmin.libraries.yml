@@ -1,0 +1,18 @@
+global:
+  js:
+    dist/app.js: {}
+  css:
+    theme:
+      css/style.css: {}
+      dist/assets/main.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - myadmin/tailwindcss
+
+tailwindcss:
+  header: true
+  js:
+    https://cdn.tailwindcss.com/3.4.16: { type: external }
+    dist/tailwind.config.js: {}
+

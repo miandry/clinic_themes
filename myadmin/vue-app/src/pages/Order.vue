@@ -1,0 +1,200 @@
+<template>
+    <div>
+        <page-loader v-if="orderStore.loading" />
+        <div class="p-4 md:p-6 min-h-[calc(100vh-80px)]">
+            <div class="max-w-7xl mx-auto">
+                <order-filter @onSearch="onSearch" @onFilter="onFilter" @onDateFilter="onDateFilter" />
+                <div class="grid gap-4">
+                    <order-card v-for="order in orderStore.orders.rows" :key="order.nid" :order="order"
+                        class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 order-card"
+                        @showEditStatusModal="showEditStatusModal" @showDetailsModal="showDetailsModal" />
+                </div>
+                <div class="mt-4 text-center" v-if="canLoadMore">
+                    <button @click="loadMore"
+                        class="flex-1 px-4 py-1 bg-primary text-white hover:bg-blue-600 !rounded-button whitespace-nowrap">
+                        Voir plus
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- edit status -->
+        <edit-status-modal @showEditStatusModal="showEditStatusModal" @closeEditStatusModal="closeEditStatusModal"
+            :class="['fixed inset-0 bg-black bg-opacity-50 z-50']" v-if="showEditStatusModalIsVisible"
+            :orderToEdit="orderStore.order" @newStatus="updateListView" />
+        <!-- details -->
+        <show-order-modal @showDetailsModal="showDetailsModal" @closeDetailsModal="closeDetailsModal"
+            @showEditStatusModal="showEditStatusModal" :orderToShow="orderStore.order"
+            :class="['fixed inset-0 bg-black bg-opacity-50 z-50']" v-if="showDetailsModalIsVisible" />
+    </div>
+</template>
+
+<script>
+import { onMounted, ref, watch } from 'vue';
+import EditStatusModal from '../components/orders/EditStatusModal.vue';
+import OrderCard from '../components/orders/OrderCard.vue';
+import OrderFilter from '../components/orders/OrderFilter.vue';
+import ShowOrderModal from '../components/orders/ShowOrderModal.vue';
+import { useOrderStore } from '../stores/index.js';
+import PageLoader from '../components/PageLoader.vue';
+
+export default {
+    name: "Order",
+    components: {
+        OrderFilter,
+        OrderCard,
+        EditStatusModal,
+        ShowOrderModal,
+        PageLoader
+    },
+    setup() {
+        const orderStore = useOrderStore();
+        const orderId = ref(null);
+        const queryOptions = ref({
+            fields: [
+                'nid',
+                'title',
+                'field_articles',
+                'field_examens_order',
+                'field_client',
+                'field_date',
+                'field_status',
+                'field_total_vente',
+                'created',
+                'field_type',
+                'field_facture',
+            ],
+            sort: { val: 'nid', op: 'desc' },
+            filters: {},
+            values: {
+                field_client: ['title', 'nid', 'field_assurance', 'field_phone']
+            },
+            pager: 0,
+            offset: 10
+        })
+        const queryOptionsForDetails = {
+            fields: [
+                'nid',
+                'title',
+                'field_articles',
+                'field_examens_order',
+                'field_client',
+                'field_date',
+                'field_status',
+                'field_total_vente',
+                'created'
+            ],
+            values: {
+                field_client: ['title', 'nid', 'field_assurance', 'field_phone']
+            },
+        }
+
+        const fetchOrders = async (append = false) => {
+            await orderStore.fetchOrders(queryOptions.value, append);
+        }
+
+        const fetchOrder = async () => {
+            await orderStore.fetchOrder(orderId.value, queryOptionsForDetails);
+        }
+
+        // Recherche
+        const onSearch = (value) => {
+            queryOptions.value.pager = 0
+            updateFilter('field_client', value, '=')
+            fetchOrders(false)
+        }
+
+        const onFilter = (value) => {
+            queryOptions.value.pager = 0
+            if (value == 'all') {
+                value = null;
+            }
+            updateFilter('field_status', value, '=')
+            fetchOrders(false)
+        }
+
+        const onDateFilter = (value) => {
+            queryOptions.value.pager = 0
+            updateFilter('field_date', value, '=')
+            fetchOrders(false)
+        }
+
+        const updateFilter = (key, value, op = '=') => {
+            if (!value) delete queryOptions.value.filters[key]
+            else queryOptions.value.filters[key] = { val: value, op }
+        }
+        const updateListView = (data) => {
+            const rows = orderStore.orders?.rows;
+            if (!rows) return;
+            const order = rows.find(o => o.nid == data.nid);
+
+            if (order) {
+                order.field_status = data.field_status;
+            }
+        };
+
+        // Bouton "Voir plus"
+        const loadMore = () => {
+            queryOptions.value.pager += 1
+            fetchOrders(true)
+        }
+
+        // Déterminer si on peut charger plus
+        const canLoadMore = ref(true);
+        watch(
+            () => orderStore.orders,
+            (orders) => {
+                if (!orders || !orders.rows) return
+                canLoadMore.value = orders.rows.length < (orders.total || 0)
+            },
+            { deep: true, immediate: true }
+        )
+
+        onMounted(() => {
+            fetchOrders(false);
+        })
+
+
+        const showEditStatusModalIsVisible = ref(false);
+        const showDetailsModalIsVisible = ref(false);
+        // Edit status Modal handler
+        const showEditStatusModal = async (order) => {
+            orderId.value = order.nid;
+            await fetchOrder();
+            showEditStatusModalIsVisible.value = true;
+        }
+        const closeEditStatusModal = () => {
+            showEditStatusModalIsVisible.value = false;
+        }
+        // Details modal Handler
+        const showDetailsModal = async (order) => {
+            orderId.value = order.nid;
+            await fetchOrder();
+            showDetailsModalIsVisible.value = true;
+        }
+        const closeDetailsModal = () => {
+            showDetailsModalIsVisible.value = false;
+        }
+
+        return {
+            showEditStatusModalIsVisible,
+            showEditStatusModal,
+            closeEditStatusModal,
+            showDetailsModalIsVisible,
+            showDetailsModal,
+            closeDetailsModal,
+            // order
+            fetchOrders,
+            fetchOrder,
+            orderStore,
+            onSearch,
+            onFilter,
+            onDateFilter,
+            canLoadMore,
+            loadMore,
+            updateListView
+        }
+    }
+}
+</script>
+
+<style></style>

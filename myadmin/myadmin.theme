@@ -1,8 +1,20 @@
 <?php
 
-use Drupal\node\Entity\Node;
-use Drupal\Core\Url;
-
+/**
+ * Implements hook_preprocess_HOOK() for html.html.twig.
+ *
+ * Exposes the root-relative public files directory so the Vue app can turn
+ * `public://…` URIs into browser-loadable URLs (e.g. article images in drawers).
+ */
+function myadmin_preprocess_html(array &$variables): void {
+  try {
+    $path = dirname(\Drupal::service('file_url_generator')->generateString('public://mz_placeholder.txt'));
+    $variables['public_files_base_path'] = $path === '.' ? '/sites/default/files' : $path;
+  }
+  catch (\Throwable $e) {
+    $variables['public_files_base_path'] = '/sites/default/files';
+  }
+}
 
 /**
  * Implements hook_preprocess_HOOK() for page templates.

@@ -227,41 +227,68 @@ export default {
             return true
         }
 
-        const handleImageUpload = (event) => {
+        /**
+         * Compress an image File via Canvas and return a base64 data URL.
+         * Max dimension: 1024px, JPEG quality: 0.82.
+         * This keeps the payload well under typical PHP post_max_size limits.
+         */
+        const compressImage = (file) => {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader()
+                reader.onload = (e) => {
+                    const img = new Image()
+                    img.onload = () => {
+                        const MAX = 1024
+                        let { width, height } = img
+                        if (width > MAX || height > MAX) {
+                            if (width > height) {
+                                height = Math.round((height * MAX) / width)
+                                width = MAX
+                            } else {
+                                width = Math.round((width * MAX) / height)
+                                height = MAX
+                            }
+                        }
+                        const canvas = document.createElement('canvas')
+                        canvas.width = width
+                        canvas.height = height
+                        const ctx = canvas.getContext('2d')
+                        ctx.drawImage(img, 0, 0, width, height)
+                        // Always output as JPEG for consistent small size
+                        resolve(canvas.toDataURL('image/jpeg', 0.82))
+                    }
+                    img.onerror = reject
+                    img.src = e.target.result
+                }
+                reader.onerror = reject
+                reader.readAsDataURL(file)
+            })
+        }
+
+        const handleImageUpload = async (event) => {
             const file = event.target.files[0]
             if (!file) return
 
             // Validation
             if (!validateImage(file)) {
-                // Réinitialiser l'input
                 event.target.value = ""
                 return
             }
 
-            // Sauvegarder les informations du fichier
             imageName.value = file.name
             imageSize.value = file.size
+            imageError.value = ''
 
-            // Utiliser FileReader pour lire l'image en base64
-            const reader = new FileReader()
-            reader.onload = (e) => {
-                // Le résultat est déjà un data URL (base64 avec préfixe)
-                const result = e.target.result
-                imagePreview.value = result
-                base64Image.value = result // Stocker le base64 complet
-            }
-
-            reader.onerror = () => {
-                imageError.value = 'Erreur lors de la lecture du fichier'
-                // Réinitialiser
+            try {
+                const compressed = await compressImage(file)
+                imagePreview.value = compressed
+                base64Image.value = compressed
+            } catch {
+                imageError.value = 'Erreur lors du traitement de l\'image'
                 event.target.value = ""
                 imageName.value = ''
                 imageSize.value = 0
             }
-
-            reader.readAsDataURL(file)
-
-            // Ne pas réinitialiser l'input ici pour garder la valeur
         }
 
         const removeImage = () => {

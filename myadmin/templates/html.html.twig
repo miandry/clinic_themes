@@ -216,6 +216,7 @@ document.addEventListener('touchend', function (event) {
       // }
     ];
     window.APP_DATA.baseUrl = "/";
+    window.APP_DATA.publicFilesBasePath = "{{ public_files_base_path|default('/sites/default/files')|e('js') }}";
     </script>
     {{ page_top }}
     {{ page }}

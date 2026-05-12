@@ -55,7 +55,10 @@ export default {
 
     // Fonction pour obtenir l'image optimisée
     function getOptimizedImage() {
-      const originalUrl = props.article.field_image?.image?.url
+      const img = props.article.field_image;
+      const originalUrl = img?.image?.url || img?.image?.uri
+        || img?.url || img?.uri
+        || (Array.isArray(img) && img[0] ? (img[0].url || img[0].uri) : null);
       const defaultImage = '/sites/clinic/files/2025-12/defaultProductImagePng.png'
 
       // Si pas d'image, retourner l'image par défaut

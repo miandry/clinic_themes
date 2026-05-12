@@ -72,6 +72,7 @@
               <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Nbr/pack</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Prix (Ar)</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Stock</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Ajouté le</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
@@ -128,6 +129,11 @@
                   class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-semibold min-w-[2.5rem]">
                   {{ article.field_quantite_stock ?? 0 }}
                 </span>
+              </td>
+
+              <!-- Date -->
+              <td class="px-4 py-3 hidden lg:table-cell">
+                <span class="text-xs text-gray-500">{{ formatDate(article.created) }}</span>
               </td>
 
               <!-- Actions -->
@@ -247,10 +253,14 @@
 
             <!-- Image -->
             <div class="rounded-xl overflow-hidden border border-gray-100 bg-gray-50">
-              <img v-if="articleImageUrl(viewArticle)"
-                :src="articleImageUrl(viewArticle)"
-                :alt="viewArticle?.title"
-                class="w-full object-cover max-h-64">
+              <img v-if="detailImageSrc && !detailImgFailed"
+                :key="detailImageSrc"
+                :src="detailImageSrc"
+                :alt="viewArticle?.title || 'Article'"
+                class="w-full max-h-80 object-contain object-center bg-white"
+                loading="lazy"
+                decoding="async"
+                @error="detailImgFailed = true">
               <div v-else class="flex flex-col items-center justify-center py-10 text-gray-300">
                 <i class="ri-image-line text-4xl mb-2"></i>
                 <span class="text-xs text-gray-400">Aucune image disponible</span>
@@ -304,6 +314,7 @@ export default {
     const articleToEdit  = ref(null);
     const showDrawer     = ref(false);
     const viewArticle    = ref(null);
+    const detailImgFailed = ref(false);
     const currentPage    = ref(0);
     const searchKeyword  = ref('');
     const selectedCategory = ref('');
@@ -319,8 +330,9 @@ export default {
         'field_nombre_par_unite', 'field_prix_unitaire',
         'field_quantite_stock', 'field_posologie',
         'field_image',
+        'created',
       ],
-      sort:    { val: 'title', op: 'asc' },
+      sort:    { val: 'created', op: 'desc' },
       filters: { status: { val: 1, op: '=' } },
       pager:   0,
       offset:  PAGE_SIZE,
@@ -429,8 +441,9 @@ export default {
 
     // ── Drawer (view) ─────────────────────────────────────────────────────────
     const openView = (article) => {
+      detailImgFailed.value = false;
       viewArticle.value = article;
-      showDrawer.value  = true;
+      showDrawer.value = true;
     };
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -444,14 +457,60 @@ export default {
       return 'bg-green-100 text-green-700';
     };
 
-    // Normalise field_image from entity_parser (object, array, or string)
+    const formatDate = (ts) => {
+      if (!ts) return '—';
+      return new Date(Number(ts) * 1000).toLocaleDateString('fr-FR', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      });
+    };
+
+    /**
+     * Build a browser URL for a Drupal public stream URI (matches FileUrlGenerator paths).
+     */
+    const hrefFromPublicUri = (uri) => {
+      if (!uri || typeof uri !== 'string' || !uri.startsWith('public://')) {
+        return null;
+      }
+      const sub = uri.replace(/^public:\/\//, '').replace(/^\/+/, '');
+      const base = (typeof window !== 'undefined' && window.APP_DATA?.publicFilesBasePath)
+        ? String(window.APP_DATA.publicFilesBasePath).replace(/\/$/, '')
+        : '/sites/default/files';
+      try {
+        return new URL(`${base}/${sub}`, window.location.origin).href;
+      } catch {
+        return null;
+      }
+    };
+
+    /**
+     * Normalise field_image from simple_json_api / entity_parser (object, array, nested image).
+     */
     const articleImageUrl = (article) => {
       const img = article?.field_image;
-      if (!img) return null;
-      if (typeof img === 'string') return img;
-      if (Array.isArray(img)) return img[0]?.url ?? img[0]?.uri ?? null;
-      return img.url ?? img.uri ?? null;
+      if (img == null || img === '') return null;
+      if (typeof img === 'string') {
+        if (img.startsWith('public://')) return hrefFromPublicUri(img);
+        if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('/')) return img;
+        return null;
+      }
+      if (Array.isArray(img)) {
+        if (!img.length) return null;
+        return articleImageUrl({ field_image: img[0] });
+      }
+      // Same shape as ProductCard (image style / nested).
+      const nested = img.image && (typeof img.image === 'object' ? (img.image.url || img.image.uri) : img.image);
+      const direct = img.url || img.file_url || nested;
+      if (direct && typeof direct === 'string') {
+        if (direct.startsWith('public://')) return hrefFromPublicUri(direct);
+        return direct;
+      }
+      if (img.uri && typeof img.uri === 'string') {
+        return hrefFromPublicUri(img.uri);
+      }
+      return null;
     };
+
+    const detailImageSrc = computed(() => articleImageUrl(viewArticle.value));
 
     const stockBannerClass = (qty) => {
       const n = Number(qty ?? 0);
@@ -498,7 +557,8 @@ export default {
       handleSearch, handleCategoryFilter, handlePackFilter, resetFilters,
       prevPage, nextPage, goToPage,
       openAdd, openEdit, onSaved, openView,
-      formatNumber, stockBadgeClass, stockBannerClass, articleImageUrl,
+      formatNumber, formatDate, stockBadgeClass, stockBannerClass, articleImageUrl,
+      detailImageSrc, detailImgFailed,
     };
   },
 };
